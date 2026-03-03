@@ -1,0 +1,189 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Career Predictor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .container {
+            max-width: 800px;
+            margin-top: 50px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+            border: none;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .form-control {
+            border-radius: 10px;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            border: 1px solid #eee;
+        }
+        .btn-predict {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            border: none;
+            padding: 12px 30px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .result-card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            margin-top: 30px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+        }
+        .skill-pill {
+            display: inline-block;
+            background: #e9ecef;
+            padding: 5px 15px;
+            border-radius: 20px;
+            margin: 5px;
+            font-size: 0.9em;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .suggestions {
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header text-center">
+                <h2>AI Career Prediction System</h2>
+                <p class="mb-0">Discover your ideal career path based on your skills</p>
+            </div>
+            <div class="card-body">
+                <form id="predictionForm">
+                    <div class="mb-3">
+                        <label class="form-label">Primary Skill</label>
+                        <input type="text" class="form-control" name="skill1" placeholder="e.g. Python, Java, SQL" required>
+                        <div class="suggestions">Try: {{ skills1|join(', ') }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Secondary Skill</label>
+                        <input type="text" class="form-control" name="skill2" placeholder="e.g. Machine Learning, Web Development" required>
+                        <div class="suggestions">Try: {{ skills2|join(', ') }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Education Level</label>
+                        <input type="text" class="form-control" name="education" placeholder="e.g. Bachelors, Masters, PhD" required>
+                        <div class="suggestions">Try: {{ educations|join(', ') }}</div>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-primary btn-predict">Predict My Career</button>
+                    </div>
+                </form>
+
+                <div class="loading" id="loading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p>Analyzing your skills...</p>
+                </div>
+
+                <div class="result-card" id="result" style="display: none;">
+                    <h3 class="text-center mb-4">Your Career Prediction</h3>
+                    <div class="text-center">
+                        <h4 id="predictionText" class="text-primary mb-3"></h4>
+                        <div class="mb-3">
+                            <h5>Matched Skills:</h5>
+                            <div id="matchedSkills"></div>
+                        </div>
+                        <button class="btn btn-outline-primary" id="btnNewPrediction">Make Another Prediction</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const resultDiv = document.getElementById('result');
+            const loadingDiv = document.getElementById('loading');
+            
+            // Show loading, hide result
+            loadingDiv.style.display = 'block';
+            resultDiv.style.display = 'none';
+            
+            try {
+                const formData = new FormData(form);
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                loadingDiv.style.display = 'none';
+                
+                if (data.error) {
+                    resultDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            <h4>Error</h4>
+                            <p>${data.error}</p>
+                            ${data.valid_options ? `
+                            <hr>
+                            <h5>Valid options:</h5>
+                            <ul>
+                                <li><strong>Primary Skill:</strong> ${data.valid_options.Skill1.join(', ')}</li>
+                                <li><strong>Secondary Skill:</strong> ${data.valid_options.Skill2.join(', ')}</li>
+                                <li><strong>Education:</strong> ${data.valid_options.Education.join(', ')}</li>
+                            </ul>
+                            ` : ''}
+                        </div>
+                        <button class="btn btn-secondary" onclick="document.getElementById('result').style.display='none'">Try Again</button>
+                    `;
+                    resultDiv.style.display = 'block';
+                } else {
+                    document.getElementById('predictionText').textContent = data.prediction;
+                    
+                    const matchedSkillsDiv = document.getElementById('matchedSkills');
+                    matchedSkillsDiv.innerHTML = `
+                        <span class="skill-pill">${data.matched_inputs.Skill1}</span>
+                        <span class="skill-pill">${data.matched_inputs.Skill2}</span>
+                        <span class="skill-pill">${data.matched_inputs.Education}</span>
+                    `;
+                    
+                    resultDiv.style.display = 'block';
+                }
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h4>Connection Error</h4>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+                resultDiv.style.display = 'block';
+            }
+        });
+
+        document.getElementById('btnNewPrediction').addEventListener('click', () => {
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('predictionForm').reset();
+        });
+    </script>
+</body>
+</html>
